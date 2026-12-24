@@ -76,8 +76,9 @@ final class AppModel: ObservableObject {
         }
 
         connectComponents()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            // Scheduled on the main run loop, so this runs on the main thread.
+            MainActor.assumeIsolated { AppModel.shared.tick() }
         }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
@@ -87,22 +88,22 @@ final class AppModel: ObservableObject {
         let network = self.network
         let myID = self.myID
 
-        network.onMessage = { [weak self] message in
+        network.onMessage = { message in
             if case let .voice(from, _, pcm) = message {
                 // Play straight from the network thread for the lowest delay.
                 audio.play(from: from, pcm: pcm)
                 return
             }
-            Task { @MainActor in self?.handle(message) }
+            Task { @MainActor in AppModel.shared.handle(message) }
         }
-        network.onError = { [weak self] text in
-            Task { @MainActor in self?.message = text }
+        network.onError = { text in
+            Task { @MainActor in AppModel.shared.message = text }
         }
         audio.onFrame = { data, seq in
             network.broadcast(.voice(from: myID, seq: seq, pcm: data))
         }
-        audio.onError = { [weak self] text in
-            Task { @MainActor in self?.message = text }
+        audio.onError = { text in
+            Task { @MainActor in AppModel.shared.message = text }
         }
 
         calls.onGroupStarted = { [weak self] in self?.groupStarted(viaCallKit: true) }
@@ -137,22 +138,23 @@ final class AppModel: ObservableObject {
     func join() {
         guard !inGroup, !joining else { return }
         joining = true
-        AVAudioApplication.requestRecordPermission { [weak self] granted in
-            Task { @MainActor in
-                guard let self else { return }
-                guard granted else {
-                    self.joining = false
-                    self.message = "Convoy Talk needs the microphone. Turn it on in Settings > Convoy Talk."
-                    return
-                }
-                self.calls.startGroupCall { [weak self] error in
-                    guard let self else { return }
-                    self.joining = false
-                    if let error {
-                        self.message = "Couldn't start the call screen (\(error.localizedDescription)). Running without it: keep the app open."
-                        self.startWithoutCallKit()
-                    }
-                }
+        AVAudioApplication.requestRecordPermission { granted in
+            Task { @MainActor in AppModel.shared.continueJoin(micAllowed: granted) }
+        }
+    }
+
+    private func continueJoin(micAllowed: Bool) {
+        guard micAllowed else {
+            joining = false
+            message = "Convoy Talk needs the microphone. Turn it on in Settings > Convoy Talk."
+            return
+        }
+        calls.startGroupCall { error in
+            let model = AppModel.shared
+            model.joining = false
+            if let error {
+                model.message = "Couldn't start the call screen (\(error.localizedDescription)). Running without it: keep the app open."
+                model.startWithoutCallKit()
             }
         }
     }
