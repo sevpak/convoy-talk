@@ -4,8 +4,17 @@ Offline push-to-talk for iPhones. Phones talk to each other directly over peer-t
 Wi-Fi: no Wi-Fi network, cell signal, or extra hardware needed. Built for trucks a few
 car lengths apart on the trail.
 
-Version 0.1, first build. It was written without a Mac, so it has never been compiled yet.
-If Xcode shows errors on the first build, send the error text and they'll get fixed.
+Version 0.1. It compiles cleanly with Xcode 16 and 26 (checked automatically on every push),
+but it hasn't been tried on real phones yet. If something misbehaves, note what happened.
+
+Get it on your Mac:
+
+```
+git clone https://github.com/sevpak/convoy-talk.git
+open convoy-talk/ConvoyTalk.xcodeproj
+```
+
+Later updates: `cd convoy-talk && git pull`, then press Run again in Xcode.
 
 ## What it does
 
@@ -26,7 +35,7 @@ If Xcode shows errors on the first build, send the error text and they'll get fi
 One-time setup on your Mac:
 
 1. Install **Xcode** from the Mac App Store (free).
-2. Open `ConvoyTalk.xcodeproj`.
+2. Open `ConvoyTalk.xcodeproj` (see the clone command above).
 3. Xcode > Settings > Accounts > **+** > Apple ID, and sign in with your normal Apple ID.
 4. Click the blue **ConvoyTalk** project at the top left, then the **ConvoyTalk** target >
    **Signing & Capabilities**. Set **Team** to "Your Name (Personal Team)".
